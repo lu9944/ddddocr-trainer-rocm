@@ -4,3 +4,7 @@ pyyaml
 tqdm
 numpy<2
 pillow==9.5.0
+# torch 2.9+ 的 ONNX 导出器（dynamo）依赖 onnxscript，导出模型时必需
+onnxscript
+# PyTorch 需单独安装（ROCm 版命令见 README「AMD 显卡（ROCm）环境配置」一节）：
+# pip install torch torchvision --index-url https://download.pytorch.org/whl/rocm10.0

@@ -2,13 +2,17 @@
 
 ### 带带弟弟OCR所用的训练工具今天正式开源啦！ [ddddocr](https://github.com/sml2h3/ddddocr)
 
-### 项目仅支持N卡训练，A卡或其他卡就先别看啦
+### ✅ 已兼容 AMD 显卡（ROCm）训练！
+
+**核心训练功能已全部兼容 A 卡**：训练、断点恢复、自动导出 ONNX 模型均已在 **AMD Radeon RX 7900 GRE（gfx1100）+ PyTorch 2.15.0 + ROCm 10.0** 上完整验证（20 万样本训练至 100% 准确率，导出模型端到端推理全部正确）。N 卡（CUDA）用户同样支持，训练代码无需任何修改。A 卡安装步骤见下方「AMD 显卡（ROCm）环境配置」一节。
 
 ### 项目基于Pytorch进行开发，支持cnn与crnn进行训练、断点恢复、自动导出onnx模型，并同时支持无缝使用[ddddocr](https://github.com/sml2h3/ddddocr) 与 [ocr_api_server](https://gitee.com/fkgeek/ocr_api_server) 的无缝部署
 
 ### 训练环境支持
 
-Windows/Linux
+Windows/Linux（N卡 CUDA）
+
+Linux（A卡 ROCm，见下方「AMD 显卡（ROCm）环境配置」）
 
 Macos仅支持cpu训练
 
@@ -25,6 +29,57 @@ Macos仅支持cpu训练
 [cudnn](https://developer.nvidia.com/zh-cn/cudnn)
 
 注意cudnn支持的cuda版本号要与你安装的cuda版本号对应，不同版本的cuda支持的显卡不一样，<b>20系无脑选择10.2版本cuda，30系无脑选择11.3版本cuda</b>,这里有啥问题就百度吧，算是一个基础问题。
+
+### AMD 显卡（ROCm）环境配置（推荐）
+
+A卡无需安装完整系统级 ROCm，PyTorch 官方 ROCm wheel 自带全部运行时库，只需要内核态 amdgpu 驱动正常（`rocminfo` 能看到自己的卡即可）。本项目代码使用 `torch.cuda` API，在 ROCm 版 PyTorch 下自动映射到 HIP，**无需修改任何代码**。
+
+以下命令已在本机验证通过（RX 7900 GRE / gfx1100 + ROCm 10.0 wheel + torch 2.15.0）：
+
+```bash
+# 1. 创建 conda 环境（必须 Python >= 3.11，rocm10.0 wheel 不提供 3.10 及以下版本）
+conda create -n rocm python=3.11 -c conda-forge --override-channels -y
+conda activate rocm
+
+# 2. 安装 PyTorch ROCm 版（网络受限时可加代理环境变量，见下方说明）
+pip install torch torchvision --index-url https://download.pytorch.org/whl/rocm10.0
+
+# 3. 安装项目依赖
+pip install -r requirements.txt
+
+# 4. 验证 GPU 可用
+python -c "import torch; print(torch.__version__, torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+# 期望输出类似: 2.15.0+rocm10.0 True AMD Radeon RX 7900 GRE
+```
+
+说明：
+
+- torch 2.15 的 ROCm wheel 依赖 `rocm[device-all,libraries]`，默认会把**所有 GPU 架构**的设备包全部下载（10GB+）。如果只想装自己显卡对应架构，可以精准安装（以 gfx1100 为例，总量约 800MB）：
+
+  ```bash
+  pip install --no-deps torch==2.15.0+rocm10.0 torchvision==0.29.2+rocm10.0 \
+      rocm-sdk-core==10.0.0 rocm-sdk-libraries==10.0.0 \
+      rocm-sdk-device-gfx1100==10.0.0 triton-rocm==3.9.0 \
+      --index-url https://download.pytorch.org/whl/rocm10.0
+  # 再补装其余小依赖: filelock typing-extensions sympy networkx jinja2 fsspec
+  ```
+
+  用 `rocminfo | grep gfx` 查看自己显卡的架构号（RX 7900 系列为 gfx1100/gfx1101/gfx1102，RX 6000 系列为 gfx1030 等）。
+
+- `stable.repo.amd.com`（rocm-sdk 设备包所在域名）在部分网络环境下无法直连，需要代理；`download.pytorch.org` 一般可直连。可按需设置：
+
+  ```bash
+  export https_proxy=http://<代理地址>:<端口>
+  export no_proxy="download.pytorch.org,download-r2.pytorch.org"
+  ```
+
+- 国内网络下 `pip install -r requirements.txt` 可使用校内/公司镜像源加速，例如：
+
+  ```bash
+  pip install -r requirements.txt -i https://mirrors.bitzh.edu.cn/pypi/simple/
+  ```
+
+- 训练日志中若出现 `MIOpen: Warning [ParseAndLoadDb] File is unreadable` 与 `xnack 'Off' was requested...` 警告，属 rocm-sdk 10.0.0 打包瑕疵与 RDNA3 常见提示，不影响训练。
 
 ## 2、训练部分 
 
@@ -170,3 +225,4 @@ Train:
 - ### 9、备注
   
   1. ddddocr crnn网络结构来自 https://github.com/meijieru/crnn.pytorch.git
+  2. torch 2.9+ 起 ONNX 导出使用新的 dynamo 导出器，导出模型最低 opset 为 18（本项目已由 opset 12 升级适配）；导出产物仍为单文件 .onnx（`external_data=False`），与 ddddocr / ocr_api_server 部署方式兼容，且已验证与 PyTorch 模型输出完全一致

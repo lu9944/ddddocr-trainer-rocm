@@ -213,9 +213,11 @@ class Net(torch.nn.Module):
         return torch.randn(1, self.image_channel, h, w, device='cpu')
 
     def export_onnx(self, net, dummy_input, graph_path, input_names, output_names, dynamic_ax):
+        # torch 2.15+ 的 ONNX 导出器基于 dynamo，最低支持 opset 18（更低版本会触发不成功的自动降级转换）；
+        # external_data=False 保持单文件 .onnx 产物，与 ddddocr / ocr_api_server 部署方式兼容
         torch.onnx.export(net, dummy_input, graph_path, export_params=True, verbose=False,
                           input_names=input_names, output_names=output_names, dynamic_axes=dynamic_ax,
-                          opset_version=12, do_constant_folding=True)
+                          opset_version=18, do_constant_folding=True, external_data=False)
 
 
     @staticmethod

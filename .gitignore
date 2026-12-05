@@ -109,7 +109,7 @@ venv/
 ENV/
 env.bak/
 venv.bak/
-
+projects/
 # Spyder project settings
 .spyderproject
 .spyproject
@@ -128,3 +128,6 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
+
+# 内网镜像文档（含内网地址信息，请勿外发/提交）
+mirrors-docs-*.zip
